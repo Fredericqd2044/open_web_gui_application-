@@ -1,0 +1,13 @@
+# CloudMR frontend overlay on the EXACT Open WebUI image currently deployed
+# (v0.13.5, commit 926f826). Only the compiled frontend (/app/build) changes;
+# the backend, its configuration and its data handling are byte-identical.
+#
+# Build (context = the vite output directory):
+#   docker build -t cloudmr-webui:phase1 -f cloudmr/Dockerfile.frontend-overlay build/
+FROM ghcr.io/open-webui/open-webui@sha256:ff7f7cbb4545aacec2c22d085b2bc406b299c119bd98747421124a1a6c03795f
+
+RUN rm -rf /app/build
+COPY . /app/build/
+
+LABEL org.cloudmr.frontend="phase1-skeleton" \
+      org.cloudmr.base-revision="926f826eaef6179c092a936eede6c7363e425975"
