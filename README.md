@@ -132,3 +132,11 @@ Includes code under the Open WebUI License, which requires preserving the Open W
 [Enterprise](https://docs.openwebui.com/enterprise) · [Careers](https://careers.openwebui.com/) · [Sponsor](https://github.com/sponsors/open-webui)
 
 Created by [Timothy Jaeryang Baek](https://github.com/tjbck).
+
+
+## CloudMR integration
+
+CloudMR workflow screens are currently a structure preview. The authenticated Brain
+adapter and browser API client are implemented; the preview panels/chat actions still
+need connecting. See [CloudMR adapter setup and API](docs/CLOUDMR_ADAPTER.md) for local
+configuration, approval handling, tests and the single-process MVP deployment limit.

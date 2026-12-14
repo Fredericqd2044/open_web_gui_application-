@@ -151,6 +151,7 @@ from open_webui.models.models import Models, normalize_model_tags
 from open_webui.models.groups import Groups, resolve_group_default_models
 from open_webui.models.users import Users
 from open_webui.routers import (
+    cloudmr,
     apps,
     analytics,
     audio,
@@ -838,6 +839,7 @@ from open_webui.env import UVICORN_WORKERS, REDIS_URL
 from open_webui.routers import tether
 
 app.include_router(tether.router, prefix='/api/v1/tether', tags=['tether'])
+app.include_router(cloudmr.router, prefix='/api/v1/cloudmr', tags=['cloudmr'])
 app.include_router(auths.router, prefix='/api/v1/auths', tags=['auths'])
 app.include_router(mfa.router, prefix='/api/v1/auths/mfa', tags=['auths'])
 app.include_router(users.router, prefix='/api/v1/users', tags=['users'])

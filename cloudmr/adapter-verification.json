@@ -1,0 +1,25 @@
+{
+  "scope": "Read-only adapter service -> actual shared Brain API; no full Open WebUI server boot",
+  "linkPassed": true,
+  "catalogueFileCount": 23,
+  "camrieComputingUnitCount": 1,
+  "jobsResponseType": "dict",
+  "chatStatus": "complete",
+  "traceId": "b0c66b5a-a8cc-4110-beb2-f38aba1e64af",
+  "toolCalls": [
+    {
+      "name": "list_user_jobs",
+      "status": "success",
+      "error": null
+    }
+  ],
+  "structuredActionsAndDataPreserved": true,
+  "unlinkPassed": true,
+  "computeSubmitted": false,
+  "date": "2026-12-14",
+  "offlineTestsPassed": 15,
+  "pythonLint": "passed",
+  "frontendClientTypeCheck": "passed",
+  "fullOpenWebUIServerBootTested": false,
+  "previewPanelsConnected": false
+}
