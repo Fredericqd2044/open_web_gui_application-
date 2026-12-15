@@ -1,3 +1,21 @@
+<!-- CloudMR -->
+> [!IMPORTANT]
+> **CloudMR fork.** This branch (`cloudmr-integration`) is Open WebUI v0.13.5 with the CloudMR chat frontend, the CloudMR adapter (`cloudmr/adapter/`) and a Docker Compose stack connecting them to the team's CloudMR backend. **Setup guide: [`cloudmr/FRONTEND_SETUP.md`](cloudmr/FRONTEND_SETUP.md).**
+>
+> Quick start, with the prebuilt image archive for your CPU (`arm64` or `amd64`) from the team's shared folder:
+>
+> ```bash
+> git clone -b cloudmr-integration https://github.com/Fredericqd2044/open_web_gui_application-.git cloudmr-open-webui
+> cd cloudmr-open-webui
+> docker load -i cloudmr-images-2026.12.15-<arch>.tar.gz
+> cp cloudmr/.env.example cloudmr/.env && chmod 600 cloudmr/.env   # then fill it in, see the guide, section 4
+> docker compose -f cloudmr/docker-compose.yml --env-file cloudmr/.env up -d --wait --no-build
+> # open http://localhost:3001
+> ```
+>
+> The rest of this README is upstream Open WebUI's.
+<!-- /CloudMR -->
+
 <h2>Open WebUI</h2>
 
 <p>Open WebUI is <a href="https://docs.openwebui.com/"><strong>a home for AI</strong></a>: an extensible, easy-to-use, self-hosted platform built to run entirely offline. Connect local models through Ollama, use OpenAI-compatible APIs for local and cloud models, or add agents through <a href="https://docs.openwebui.com/features/open-terminal/agents">Agent Client Protocol (ACP)</a>.</p>

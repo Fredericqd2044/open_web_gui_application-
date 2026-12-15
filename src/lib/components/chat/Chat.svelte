@@ -5,6 +5,7 @@
 	import { setChatContext } from './context';
 	// CloudMR workflow workspace (main chat only; see src/lib/cloudmr).
 	import WorkflowWorkspace from '$lib/components/cloudmr/workspace/WorkflowWorkspace.svelte';
+	import { attachCloudMRFiles, cloudmrUploadIdsOf } from '$lib/cloudmr/uploads';
 	import {
 		bindCreatedChat as cloudmrBindCreatedChat,
 		initNewChat as cloudmrInitNewChat
@@ -5370,6 +5371,20 @@
 		const machineEnabled =
 			$config?.features?.enable_tool_servers && (model.info?.meta?.capabilities?.terminal ?? true);
 		const useChatVariablesFallback = !_chatId || $temporaryChat || isTemporaryChatId(_chatId);
+
+		// CloudMR: bind this message's finished .dat uploads to the user message, so
+		// the adapter can give CloudMR Brain their CloudMR file IDs. (They are not
+		// Open WebUI files: the `files` filter above never sends them to retrieval.)
+		const cloudmrUploadIds = cloudmrUploadIdsOf(userMessage?.files);
+		if (cloudmrUploadIds.length > 0 && userMessage?.id) {
+			await attachCloudMRFiles(localStorage.token, userMessage.id, cloudmrUploadIds).catch((e) => {
+				toast.error(
+					$i18n.t('Could not attach the CloudMR files to this message: {{error}}', {
+						error: e?.message ?? `${e}`
+					})
+				);
+			});
+		}
 
 		const res = await generateOpenAIChatCompletion(
 			localStorage.token,

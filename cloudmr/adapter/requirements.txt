@@ -1,0 +1,6 @@
+fastapi==0.165.2
+uvicorn==0.56.0
+httpx==0.29.0
+python-dotenv==1.2.4
+PyJWT==2.15.1
+cryptography==51.0.1

@@ -28,6 +28,8 @@
 	/** Anything more the file's tab needs. */
 	export let tabOptions: Record<string, any> = {};
 	export let loading = false;
+	/** Upload progress in percent, shown in place of the size while set (CloudMR uploads). */
+	export let progress: number | null = null;
 
 	export let item: any = null;
 	export let edit = false;
@@ -169,7 +171,9 @@
 									? $i18n.t('Chat')
 									: type === 'file' || type === 'filesystem'
 										? $i18n.t('File')
-										: $i18n.t('Document')}
+										: type === 'cloudmr_file'
+											? $i18n.t('CloudMR file')
+											: $i18n.t('Document')}
 						placement="top"
 					>
 						{#if type === 'collection'}
@@ -203,6 +207,8 @@
 				>
 					{#if type === 'file' || type === 'filesystem'}
 						{$i18n.t('File')}
+					{:else if type === 'cloudmr_file'}
+						{$i18n.t('CloudMR file')}
 					{:else if type === 'note'}
 						{$i18n.t('Note')}
 					{:else if type === 'doc'}
@@ -212,7 +218,9 @@
 					{:else}
 						<span class=" capitalize line-clamp-1">{type}</span>
 					{/if}
-					{#if size}
+					{#if progress !== null}
+						<span>{progress}%</span>
+					{:else if size}
 						<span class="capitalize">{formatFileSize(size)}</span>
 					{/if}
 				</div>
@@ -226,7 +234,11 @@
 				<div class="flex min-w-0 flex-1 items-center overflow-hidden">
 					<div class="flex min-w-0 flex-1 items-center justify-between dark:text-base-100">
 						<div class="min-w-0 flex-1 truncate pr-1 font-normal">{decodeString(name)}</div>
-						{#if size}
+						{#if progress !== null}
+							<div class="max-w-[35%] shrink-0 truncate text-[0.6875rem] text-base-500">
+								{progress}%
+							</div>
+						{:else if size}
 							<div class="max-w-[35%] shrink-0 truncate text-[0.6875rem] capitalize text-base-500">
 								{formatFileSize(size)}
 							</div>

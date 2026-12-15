@@ -23,4 +23,25 @@ const canonicalHost = (): Plugin => ({
 	}
 });
 
-export default mergeConfig(base, defineConfig({ plugins: [canonicalHost()] }));
+// The CloudMR adapter's .dat upload API (uploads_app.py, port 8010), same origin
+// as the page like on 3001. The Host stays hmr.localhost:3002, which the adapter
+// checks; cookies are dropped (the upload API takes the Bearer token only).
+const CLOUDMR_UPLOADS_URL = process.env.CLOUDMR_UPLOADS_URL || 'http://cloudmr-adapter-mock:8010';
+
+export default mergeConfig(
+	base,
+	defineConfig({
+		plugins: [canonicalHost()],
+		server: {
+			proxy: {
+				'/cloudmr-api/uploads': {
+					target: CLOUDMR_UPLOADS_URL,
+					changeOrigin: false,
+					configure: (proxy) => {
+						proxy.on('proxyReq', (proxyReq) => proxyReq.removeHeader('cookie'));
+					}
+				}
+			}
+		}
+	})
+);

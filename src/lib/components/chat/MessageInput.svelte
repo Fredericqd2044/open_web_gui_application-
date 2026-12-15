@@ -136,6 +136,14 @@
 	import StatusDetails from './StatusDetails.svelte';
 	import { getChatContext } from '$lib/components/chat/context';
 	import { machineIdOf } from '$lib/utils/machines';
+	// CloudMR: .dat attachments go to CloudMR storage, not Open WebUI (see src/lib/cloudmr/uploads.ts).
+	import {
+		CLOUDMR_FILE_TYPE,
+		CloudMRUploadError,
+		isAbort,
+		isDatFile,
+		uploadDatFile
+	} from '$lib/cloudmr/uploads';
 
 	const { models, temporary, getCurrentDirectory } = getChatContext();
 
@@ -1149,11 +1157,99 @@
 		if ($embed?.file?.attachedFiles === attachedFiles) embed.set(null);
 	});
 
+	// CloudMR .dat uploads in progress, by chip itemId (dismissing a chip cancels its upload).
+	const cloudmrUploads = new Map<string, AbortController>();
+
+	const cancelCloudMRUpload = (item: any) => {
+		if (item?.type === CLOUDMR_FILE_TYPE) cloudmrUploads.get(item.itemId)?.abort();
+	};
+
+	/**
+	 * A .dat file never reaches Open WebUI's upload, extraction or embedding
+	 * pipeline: it is uploaded to the user's CloudMR storage (multipart, with
+	 * progress) and the chip keeps only the finalized CloudMR file reference.
+	 */
+	const cloudmrDatUploadHandler = async (file: File) => {
+		if (file.size === 0) {
+			toast.error($i18n.t('You cannot upload an empty file.'));
+			return null;
+		}
+
+		const itemId = uuidv4();
+		const fileItem: any = {
+			type: CLOUDMR_FILE_TYPE,
+			file: '',
+			id: null,
+			url: '',
+			name: file.name,
+			collection_name: '',
+			content_type: 'application/octet-stream',
+			status: 'uploading',
+			progress: 0,
+			size: file.size,
+			error: '',
+			itemId,
+			cloudmr: null
+		};
+		files = [...files, fileItem];
+
+		const controller = new AbortController();
+		cloudmrUploads.set(itemId, controller);
+		try {
+			const uploaded = await uploadDatFile(file, localStorage.token, {
+				signal: controller.signal,
+				onProgress: ({ fraction }) => {
+					const percent = Math.floor(fraction * 100);
+					if (percent !== fileItem.progress) {
+						fileItem.progress = percent;
+						files = files;
+					}
+				}
+			});
+			fileItem.status = 'uploaded';
+			fileItem.progress = 100;
+			fileItem.id = uploaded.fileId;
+			fileItem.cloudmr = {
+				uploadId: uploaded.uploadId,
+				fileId: uploaded.fileId,
+				app: uploaded.app
+			};
+			files = files;
+		} catch (e) {
+			fileItem.status = 'error';
+			fileItem.error = e instanceof Error ? e.message : `${e}`;
+			files = files.filter((item) => item?.itemId !== itemId);
+			if (!isAbort(e)) {
+				const linkUrl = e instanceof CloudMRUploadError ? e.linkUrl : undefined;
+				toast.error(
+					$i18n.t('CloudMR upload of {{name}} failed: {{error}}', {
+						name: file.name,
+						error: fileItem.error
+					}),
+					linkUrl
+						? {
+								action: {
+									label: $i18n.t('Connect CloudMR'),
+									onClick: () => window.open(linkUrl, '_blank', 'noopener,noreferrer')
+								}
+							}
+						: undefined
+				);
+			}
+		} finally {
+			cloudmrUploads.delete(itemId);
+			onUpdate({ file: fileItem });
+		}
+	};
+
 	const uploadFileHandler = async (file, process = true, itemData = {}) => {
 		if ($_user?.role !== 'admin' && !($_user?.permissions?.chat?.file_upload ?? true)) {
 			toast.error($i18n.t('You do not have permission to upload files.'));
 			return null;
 		}
+
+		// CloudMR: intercept .dat before any Open WebUI upload or processing.
+		if (isDatFile(file?.name)) return cloudmrDatUploadHandler(file);
 
 		const filesystemUploadMachine = getFilesystemUploadMachine();
 
@@ -1314,6 +1410,8 @@
 			});
 
 			if (
+				// .dat files go to CloudMR, which applies its own size limit.
+				!isDatFile(file.name) &&
 				($config?.file?.max_size ?? null) !== null &&
 				file.size > ($config?.file?.max_size ?? 0) * 1024 * 1024
 			) {
@@ -2355,6 +2453,9 @@
 												type={file.type}
 												size={file?.size}
 												loading={file.status === 'uploading'}
+												progress={file?.type === CLOUDMR_FILE_TYPE && file.status === 'uploading'
+													? (file.progress ?? 0)
+													: null}
 												dismissible={true}
 												edit={true}
 												small={true}
@@ -2365,6 +2466,8 @@
 													onAttachmentChange: () => (files = files)
 												}}
 												on:dismiss={async () => {
+													// A CloudMR upload still running stops (nothing in CloudMR is deleted).
+													cancelCloudMRUpload(file);
 													// Remove from UI state
 													files.splice(fileIdx, 1);
 													files = files;

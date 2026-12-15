@@ -1,5 +1,6 @@
 import { WEBUI_API_BASE_URL } from '$lib/constants';
 import { splitStream } from '$lib/utils';
+import { isDatFile } from '$lib/cloudmr/uploads';
 
 export const uploadFile = async (
 	token: string,
@@ -9,6 +10,13 @@ export const uploadFile = async (
 	stream: boolean = true,
 	onUploaded?: (uploadedFile: { id: string }) => void
 ) => {
+	// CloudMR: raw MR data (.dat) must never enter Open WebUI's extraction and
+	// embedding pipeline. Chat attachments are routed to CloudMR before this point;
+	// every other caller (knowledge bases, notes, channels, cloud drives) is refused.
+	if (isDatFile(file?.name)) {
+		throw 'CloudMR raw data (.dat) files can only be attached in a chat, where they are uploaded to CloudMR storage.';
+	}
+
 	const data = new FormData();
 	data.append('file', file);
 	if (metadata) {

@@ -1,0 +1,104 @@
+# CloudMR Open WebUI stack: gateway (nginx) + Open WebUI (CloudMR frontend) + CloudMR adapter.
+#
+# Normal use: prebuilt images (no build). Load the image archive first, then:
+#   docker load -i cloudmr-images-<version>-<arch>.tar.gz
+#   docker compose -f cloudmr/docker-compose.yml --env-file cloudmr/.env up -d --wait --no-build
+#
+# Building from source instead (maintainers; needs 8 GB for Docker, 25 min):
+#   cloudmr/scripts/build-frontend.sh
+#   CLOUDMR_IMAGE_TAG=local docker compose -f cloudmr/docker-compose.yml --env-file cloudmr/.env up -d --wait --build
+#
+# Configuration: cloudmr/.env (copy cloudmr/.env.example). See cloudmr/FRONTEND_SETUP.md.
+#
+# Published ports are bound to 127.0.0.1 only. Ports 8000 (chat API) and
+# 8010 (upload API) of the adapter are never published.
+
+name: cloudmr
+
+services:
+  gateway:
+    image: nginx:alpine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEBUI_PORT:-3001}:3001"
+    environment:
+      CLOUDMR_PUBLIC_HOST: "localhost:${WEBUI_PORT:-3001}"
+      NGINX_ENVSUBST_FILTER: "^CLOUDMR_"
+    volumes:
+      - ./gateway.nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+    depends_on:
+      webui:
+        condition: service_healthy
+      adapter:
+        condition: service_healthy
+    networks: [cloudmr]
+
+  webui:
+    # Open WebUI v0.13.5 (commit 926f826, pinned by digest in the Dockerfile)
+    # with the compiled CloudMR frontend copied over /app/build.
+    build:
+      context: ../build
+      dockerfile: ../cloudmr/Dockerfile.frontend-overlay
+    image: cloudmr-webui:${CLOUDMR_IMAGE_TAG:-2026.12.15}
+    restart: unless-stopped
+    environment:
+      WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY:?set WEBUI_SECRET_KEY in cloudmr/.env}
+      # Signed user identity for the adapter (X-OpenWebUI-User-Jwt).
+      ENABLE_FORWARD_USER_INFO_HEADERS: "true"
+      FORWARD_USER_INFO_HEADER_JWT_SECRET: ${FORWARD_USER_INFO_HEADER_JWT_SECRET:?set FORWARD_USER_INFO_HEADER_JWT_SECRET in cloudmr/.env}
+      FORWARD_USER_INFO_HEADER_JWT_EXPIRES_SECONDS: "300"
+      # The only model connection: the CloudMR adapter (model "cloudmr-brain").
+      # These seed Open WebUI's database on the FIRST start of an empty volume
+      # only; later changes are made in Admin Settings > Connections.
+      ENABLE_OLLAMA_API: "false"
+      ENABLE_OPENAI_API: "true"
+      OPENAI_API_BASE_URLS: "http://adapter:8000/v1"
+      OPENAI_API_KEYS: ${ADAPTER_API_KEY:?set ADAPTER_API_KEY in cloudmr/.env}
+      OPENAI_API_CONFIGS: '{"0": {"enable": true, "connection_type": "external", "auth_type": "bearer", "headers": {"X-CloudMR-Task": "v1:{{TASK}}", "X-CloudMR-User-Message-Id": "{{USER_MESSAGE_ID}}"}}}'
+      # Background features that would send chats to CloudMR as if the user had
+      # typed them (see cloudmr/adapter/docs/account-linking.md, section 5).
+      ENABLE_AUTOMATIONS: "false"
+      ENABLE_AUTOMATION_WEBHOOKS: "false"
+      ENABLE_SUBAGENTS: "false"
+      ENABLE_CHANNELS: "false"
+      ENABLE_MEMORY_BACKGROUND_REVIEW: "false"
+      # New accounts after the first (admin) one wait for approval.
+      DEFAULT_USER_ROLE: "pending"
+    volumes:
+      - webui-data:/app/backend/data
+    networks: [cloudmr]
+
+  adapter:
+    build:
+      context: ./adapter
+    image: cloudmr-adapter:${CLOUDMR_IMAGE_TAG:-2026.12.15}
+    restart: unless-stopped
+    ports:
+      # CloudMR account-linking page only (the adapter listens on 8001).
+      - "127.0.0.1:${LINK_PORT:-8002}:8001"
+    environment:
+      ADAPTER_API_KEY: ${ADAPTER_API_KEY:?set ADAPTER_API_KEY in cloudmr/.env}
+      FORWARD_USER_INFO_HEADER_JWT_SECRET: ${FORWARD_USER_INFO_HEADER_JWT_SECRET:?set FORWARD_USER_INFO_HEADER_JWT_SECRET in cloudmr/.env}
+      # Team CloudMR backend (existing deployment; nothing is created in AWS).
+      CLOUDMR_API_BASE_URL: ${CLOUDMR_API_BASE_URL:-}
+      COGNITO_REGION: ${COGNITO_REGION:-}
+      COGNITO_USER_POOL_ID: ${COGNITO_USER_POOL_ID:-}
+      COGNITO_APP_CLIENT_ID: ${COGNITO_APP_CLIENT_ID:-}
+      # Switches: each is on only when exactly "true".
+      CLOUDMR_LIVE_AUTH_ENABLED: ${CLOUDMR_LIVE_AUTH_ENABLED:-false}
+      CLOUDMR_TOKEN_REFRESH_ENABLED: ${CLOUDMR_TOKEN_REFRESH_ENABLED:-false}
+      CLOUDMR_BRAIN_CALLS_ENABLED: ${CLOUDMR_BRAIN_CALLS_ENABLED:-false}
+      CLOUDMR_UPLOADS_ENABLED: ${CLOUDMR_UPLOADS_ENABLED:-false}
+      CLOUDMR_UPLOAD_CLOUDAPP_NAME: ${CLOUDMR_UPLOAD_CLOUDAPP_NAME:-MR Optimum}
+      CLOUDMR_UPLOAD_MAX_BYTES: ${CLOUDMR_UPLOAD_MAX_BYTES:-2147483648}
+      # Instance wiring: what the browser uses, and Open WebUI on the Docker network.
+      OPEN_WEBUI_PUBLIC_URL: "http://localhost:${WEBUI_PORT:-3001}"
+      OPEN_WEBUI_INTERNAL_URL: "http://webui:8080"
+      CLOUDMR_LINK_PUBLIC_ORIGIN: "http://localhost:${LINK_PORT:-8002}"
+    networks: [cloudmr]
+
+volumes:
+  webui-data:
+
+networks:
+  cloudmr:
